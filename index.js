@@ -26,10 +26,36 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
 
+    const blogsCollection = client.db('blogDB').collection('blogs')
 
 
+    // Add blog
 
-    
+    app.get('/blogs', async (req, res) => {
+      const result = await blogsCollection.find().toArray();
+      res.send(result);
+    })
+
+
+    app.post('/blogs', async (req, res) => {
+      const addBlog = req.body;
+      console.log(addBlog);
+      const result = await blogsCollection.insertOne(addBlog);
+      res.send(result);
+
+    })
+
+    // Recent Blog
+    app.get('/blogs/recent', async (req, res) => {
+      const result = await blogsCollection
+        .find()
+        .sort({ _id: -1 })
+        .limit(6)
+        .toArray();
+      res.send(result);
+    });
+
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
@@ -41,11 +67,11 @@ async function run() {
 run().catch(console.dir);
 
 
-app.get('/', (req, res) =>{
-    res.send('Blogify server is working')
+app.get('/', (req, res) => {
+  res.send('Blogify server is working')
 });
 
-app.listen(port, () =>{
-    console.log(`Blogify server is running on port ${port}`);
-    
+app.listen(port, () => {
+  console.log(`Blogify server is running on port ${port}`);
+
 })
