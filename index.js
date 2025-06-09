@@ -38,14 +38,14 @@ async function run() {
       const { userEmail } = req.query;
 
       if (!userEmail) {
-        return res.status(400).json({ message: 'userEmail is required' });
+        return res.json({ message: 'userEmail is required' });
       }
-        const items = await wishlistCollection.find({ userEmail }).toArray();
-        const ids = items.map(item => item.blogId);
+      const items = await wishlistCollection.find({ userEmail }).toArray();
+      const ids = items.map(item => item.blogId);
 
-        const blogs = await blogsCollection.find({ _id: { $in: ids } }).toArray();
-        res.json(blogs);
-      
+      const blogs = await blogsCollection.find({ _id: { $in: ids } }).toArray();
+      res.json(blogs);
+
     });
 
 
@@ -57,22 +57,49 @@ async function run() {
       if (!blogId || !userEmail) {
         return res.json({ message: 'Missing blogId or userEmail' });
       }
-        const exists = await wishlistCollection.findOne({
+      const exists = await wishlistCollection.findOne({
+        blogId: new ObjectId(blogId),
+        userEmail
+      });
+
+      if (exists) {
+        return res.json({ message: 'Already added' });
+      }
+
+      const result = await wishlistCollection.insertOne({
+        blogId: new ObjectId(blogId),
+        userEmail,
+        addedAt: new Date()
+      });
+
+      res.json(result);
+    });
+
+
+    // Delete blog api for wishlist
+
+    app.delete('/wishlist', async (req, res) => {
+      const { blogId, userEmail } = req.body;
+
+      if (!blogId || !userEmail) {
+        return res.json({ message: 'Missing blogId or userEmail' });
+      }
+
+      try {
+        const result = await wishlistCollection.deleteOne({
           blogId: new ObjectId(blogId),
           userEmail
         });
 
-        if (exists) {
-          return res.json({ message: 'Already added' });
+        if (result.deletedCount === 0) {
+          return res.json({ message: 'Not found' });
         }
 
-        const result = await wishlistCollection.insertOne({
-          blogId: new ObjectId(blogId),
-          userEmail,
-          addedAt: new Date()
-        });
-
-        res.json(result);
+        res.json({ message: 'Removed from wishlist' });
+      } catch (err) {
+        console.error('Remove wishlist error:', err);
+        res.json({ message: 'Server error' });
+      }
     });
 
 
@@ -81,21 +108,21 @@ async function run() {
     // For All Blogs Search and Category filter
 
     app.get('/blogs/filter', async (req, res) => {
-        const { category, search } = req.query;
+      const { category, search } = req.query;
 
-        const query = {};
+      const query = {};
 
-        if (category && category !== "All") {
-          query.category = category;
-        }
+      if (category && category !== "All") {
+        query.category = category;
+      }
 
-        if (search) {
-          query.title = { $regex: search, $options: "i" };
-        }
+      if (search) {
+        query.title = { $regex: search, $options: "i" };
+      }
 
-        const blogs = await blogsCollection.find(query).toArray();
-        res.send(blogs);
-     
+      const blogs = await blogsCollection.find(query).toArray();
+      res.send(blogs);
+
     });
 
 
@@ -117,21 +144,21 @@ async function run() {
 
     // Recent Blog
     app.get('/blogs/recent', async (req, res) => {
-        const result = await blogsCollection
-          .find()
-          .sort({ _id: -1 })
-          .limit(6)
-          .toArray();
-        res.send(result);
+      const result = await blogsCollection
+        .find()
+        .sort({ _id: -1 })
+        .limit(6)
+        .toArray();
+      res.send(result);
     });
 
 
-    
+
 
     app.get('/blogs/:id', async (req, res) => {
-        const id = req.params.id;
-        const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
-        res.send(blog);
+      const id = req.params.id;
+      const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+      res.send(blog);
     });
 
 
