@@ -27,7 +27,36 @@ async function run() {
     await client.connect();
 
     const blogsCollection = client.db('blogDB').collection('blogs')
+    const wishlistCollection = client.db('blogDB').collection('wishlist');
+
+
+    //Get all Wishlist
+
+    const { ObjectId } = require('mongodb');
+
+    app.get('/wishlist', async (req, res) => {
+      const { userEmail } = req.query;
+
+      if (!userEmail) {
+        return res.status(400).json({ message: 'userEmail is required' });
+      }
+
+      try {
+        const items = await wishlistCollection.find({ userEmail }).toArray();
+        const ids = items.map(item => item.blogId);
+
+        const blogs = await blogsCollection.find({ _id: { $in: ids } }).toArray();
+        res.json(blogs);
+      } catch (err) {
+        console.error('Wishlist fetch error:', err);
+        res.status(500).json({ message: 'Server error' });
+      }
+    });
+
+
     
+
+
 
 
     // For All Blogs Search and Category filter
