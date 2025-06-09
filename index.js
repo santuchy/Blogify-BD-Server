@@ -1,10 +1,11 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config()
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const app = express();
 const port = process.env.PORT || 3000;
 
+// middleware
 app.use(cors());
 app.use(express.json());
 
@@ -32,7 +33,6 @@ async function run() {
 
     //Get all Wishlist
 
-    const { ObjectId } = require('mongodb');
 
     app.get('/wishlist', async (req, res) => {
       const { userEmail } = req.query;
@@ -40,21 +40,40 @@ async function run() {
       if (!userEmail) {
         return res.status(400).json({ message: 'userEmail is required' });
       }
-
-      try {
         const items = await wishlistCollection.find({ userEmail }).toArray();
         const ids = items.map(item => item.blogId);
 
         const blogs = await blogsCollection.find({ _id: { $in: ids } }).toArray();
         res.json(blogs);
-      } catch (err) {
-        console.error('Wishlist fetch error:', err);
-        res.status(500).json({ message: 'Server error' });
-      }
+      
     });
 
 
-    
+    // Add Wishlist
+
+    app.post('/wishlist', async (req, res) => {
+      const { blogId, userEmail } = req.body;
+
+      if (!blogId || !userEmail) {
+        return res.json({ message: 'Missing blogId or userEmail' });
+      }
+        const exists = await wishlistCollection.findOne({
+          blogId: new ObjectId(blogId),
+          userEmail
+        });
+
+        if (exists) {
+          return res.json({ message: 'Already added' });
+        }
+
+        const result = await wishlistCollection.insertOne({
+          blogId: new ObjectId(blogId),
+          userEmail,
+          addedAt: new Date()
+        });
+
+        res.json(result);
+    });
 
 
 
@@ -62,7 +81,6 @@ async function run() {
     // For All Blogs Search and Category filter
 
     app.get('/blogs/filter', async (req, res) => {
-      try {
         const { category, search } = req.query;
 
         const query = {};
@@ -77,10 +95,7 @@ async function run() {
 
         const blogs = await blogsCollection.find(query).toArray();
         res.send(blogs);
-      } catch (error) {
-        console.error("Error in /blogs/filter:", error);
-        res.status(500).send({ message: "Internal Server Error" });
-      }
+     
     });
 
 
@@ -102,30 +117,21 @@ async function run() {
 
     // Recent Blog
     app.get('/blogs/recent', async (req, res) => {
-      try {
         const result = await blogsCollection
           .find()
           .sort({ _id: -1 })
           .limit(6)
           .toArray();
         res.send(result);
-      } catch (error) {
-        console.error('Error fetching recent blogs:', error);
-        res.status(500).send({ message: 'Internal Server Error' });
-      }
     });
 
 
-    const { ObjectId } = require('mongodb');
+    
 
     app.get('/blogs/:id', async (req, res) => {
-      const id = req.params.id;
-      try {
+        const id = req.params.id;
         const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
         res.send(blog);
-      } catch (error) {
-        res.status(500).send({ message: 'Invalid blog ID', error });
-      }
     });
 
 
