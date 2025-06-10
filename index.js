@@ -29,6 +29,28 @@ async function run() {
 
     const blogsCollection = client.db('blogDB').collection('blogs')
     const wishlistCollection = client.db('blogDB').collection('wishlist');
+    const commentsCollection = client.db('blogDB').collection('comments');
+
+    //Get Comment
+    app.get('/comments', async (req, res) => {
+      const blogId = req.query.blogId;
+      const comments = await commentsCollection.find({ blogId }).sort({ _id: -1 }).toArray();
+      res.send(comments);
+    });
+
+
+    // POST Comment
+    app.post('/comments', async (req, res) => {
+      const { blogId, text, userName, userPhoto } = req.body;
+      const result = await commentsCollection.insertOne({
+        blogId,
+        text,
+        userName,
+        userPhoto,
+        createdAt: new Date()
+      });
+      res.send(result);
+    });
 
 
     //Get all Wishlist
@@ -158,8 +180,20 @@ async function run() {
     app.get('/blogs/:id', async (req, res) => {
       const id = req.params.id;
       const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
-      res.send(blog);
+
+      const { title, imageUrl, category, shortDescription, longDescription, email } = blog || {};
+
+      res.json({
+        _id: blog?._id,
+        title,
+        imageUrl,
+        category,
+        shortDescription,
+        longDescription,
+        email,
+      });
     });
+
 
 
 
