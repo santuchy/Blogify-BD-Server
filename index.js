@@ -31,6 +31,27 @@ async function run() {
     const wishlistCollection = client.db('blogDB').collection('wishlist');
     const commentsCollection = client.db('blogDB').collection('comments');
 
+    // Update Blog
+
+    app.put('/blogs/:id', async (req, res) => {
+      const id = req.params.id;
+      const updated = req.body;
+      const filter = { _id: new ObjectId(id) };
+      const updateDoc = {
+        $set: {
+          title: updated.title,
+          imageUrl: updated.imageUrl,
+          category: updated.category,
+          shortDescription: updated.shortDescription,
+          longDescription: updated.longDescription,
+          email: updated.email,
+          updatedAt: new Date()
+        }};
+      const result = await blogsCollection.updateOne(filter, updateDoc);
+      res.json(result);
+    });
+
+
     //Get Comment
     app.get('/comments', async (req, res) => {
       const blogId = req.query.blogId;
