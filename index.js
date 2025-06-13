@@ -2,6 +2,11 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config()
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+
+const admin = require("firebase-admin");
+const decoded = Buffer.from(process.env.FB_SERVICE_KEY, 'base64').toString('utf8')
+const serviceAccount = JSON.parse(decoded);
+
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -22,6 +27,34 @@ const client = new MongoClient(uri, {
   }
 });
 
+
+
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeader = req.headers?.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).send({ message: 'Unauthorized access' })
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    console.log('decoded token', decoded);
+    req.decoded = decoded;
+    next();
+  }
+  catch (error) {
+    return res.status(401).send({ message: 'Unauthorized access' })
+  }
+}
+
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
@@ -31,12 +64,13 @@ async function run() {
     const wishlistCollection = client.db('blogDB').collection('wishlist');
     const commentsCollection = client.db('blogDB').collection('comments');
 
-    // Update Blog
+    // Update Blog PUT
 
-    app.put('/blogs/:id', async (req, res) => {
+    app.put('/blogs/:id',verifyFirebaseToken, async (req, res) => {
       const id = req.params.id;
+      const userEmail = req.decoded.email;
       const updated = req.body;
-      const filter = { _id: new ObjectId(id) };
+      const filter = { _id: new ObjectId(id), user_email: userEmail };
       const updateDoc = {
         $set: {
           title: updated.title,
@@ -46,7 +80,8 @@ async function run() {
           longDescription: updated.longDescription,
           email: updated.email,
           updatedAt: new Date()
-        }};
+        }
+      };
       const result = await blogsCollection.updateOne(filter, updateDoc);
       res.json(result);
     });
@@ -77,8 +112,13 @@ async function run() {
     //Get all Wishlist
 
 
-    app.get('/wishlist', async (req, res) => {
+    app.get('/wishlist', verifyFirebaseToken, async (req, res) => {
       const { userEmail } = req.query;
+
+      if (userEmail !== req.decoded.email){
+        return res.status(403).message({message: 'forbidden'})
+      }
+
 
       if (!userEmail) {
         return res.json({ message: 'userEmail is required' });
@@ -177,10 +217,11 @@ async function run() {
     })
 
 
-    app.post('/blogs', async (req, res) => {
+    app.post('/blogs', verifyFirebaseToken, async (req, res) => {
       const addBlog = req.body;
+      const userEmail = req.decoded.email;
       console.log(addBlog);
-      const result = await blogsCollection.insertOne(addBlog);
+      const result = await blogsCollection.insertOne({...addBlog, user_email: userEmail});
       res.send(result);
 
     })
